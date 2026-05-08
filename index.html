@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBA All-Star Guesser</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f5f5;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    border: 1px solid #e5e5e5;
+    padding: 2rem;
+    max-width: 520px;
+    width: 100%;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #888;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  h1 { font-size: 22px; font-weight: 600; color: #111; margin-bottom: 0.25rem; }
+  h2 { font-size: 18px; font-weight: 600; color: #111; margin-bottom: 1rem; }
+
+  .subtitle { font-size: 14px; color: #888; margin-bottom: 1.75rem; }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    margin-bottom: 1rem;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus { border-color: #aaa; }
+
+  .btn {
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid #ddd;
+    background: #fff;
+    color: #111;
+    transition: background 0.15s;
+    margin: 0;
+  }
+  .btn:hover { background: #f5f5f5; }
+  .btn-primary { background: #111; color: #fff; border-color: #111; }
+  .btn-primary:hover { background: #333; }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 0.5rem; }
+  .btn-row .btn { flex: 1; text-align: center; }
+
+  .player-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 1rem 0 1.75rem;
+  }
+  .player-chip {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: #f0f0f0;
+    color: #333;
+  }
+
+  .question-text {
+    font-size: 17px;
+    font-weight: 500;
+    color: #111;
+    margin-bottom: 1.5rem;
+    line-height: 1.5;
+  }
+
+  .progress {
+    font-size: 12px;
+    color: #aaa;
+    margin-bottom: 1.25rem;
+  }
+
+  .divider { border: none; border-top: 1px solid #eee; margin: 1.5rem 0; }
+
+  .result-name {
+    font-size: 28px;
+    font-weight: 700;
+    color: #111;
+    margin: 0.5rem 0 0.25rem;
+  }
+  .result-sub { font-size: 14px; color: #888; margin-bottom: 1.75rem; }
+
+  .easter-egg {
+    background: #fffbea;
+    border: 1px solid #f0e68c;
+    border-radius: 10px;
+    padding: 1rem;
+    font-size: 14px;
+    color: #7a6a00;
+    margin-bottom: 1rem;
+  }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- Screen 1: Name -->
+  <div id="screen-name">
+    <span class="badge">NBA All-Star Guesser</span>
+    <h1>Think of a player.</h1>
+    <p class="subtitle">I'll try to guess which 2025–26 All-Star you're thinking of.</p>
+    <input type="text" id="name-input" placeholder="First, what's your name?" />
+    <button class="btn btn-primary" onclick="submitName()">Let's go</button>
+  </div>
+
+  <!-- Screen 2: Player list -->
+  <div id="screen-players" class="hidden">
+    <span class="badge">NBA All-Star Guesser</span>
+    <h2 id="greeting"></h2>
+    <p class="subtitle">Think of one of these players, then press Ready.</p>
+    <div class="player-list" id="player-chips"></div>
+    <button class="btn btn-primary" onclick="startGame()">I've got one — Ready</button>
+  </div>
+
+  <!-- Screen 3: Questions -->
+  <div id="screen-question" class="hidden">
+    <span class="badge">NBA All-Star Guesser</span>
+    <div id="easter-egg-msg" class="easter-egg hidden"></div>
+    <p class="progress" id="progress-text"></p>
+    <p class="question-text" id="question-text"></p>
+    <div class="btn-row">
+      <button class="btn" onclick="answer('yes')">Yes</button>
+      <button class="btn" onclick="answer('no')">No</button>
+    </div>
+  </div>
+
+  <!-- Screen 4: Result -->
+  <div id="screen-result" class="hidden">
+    <span class="badge">My guess</span>
+    <p style="font-size:14px; color:#888; margin-bottom:4px;">Your player is...</p>
+    <p class="result-name" id="result-name"></p>
+    <p class="result-sub" id="result-sub"></p>
+    <hr class="divider">
+    <button class="btn btn-primary" onclick="restart()">Play again</button>
+  </div>
+
+</div>
+
+<script>
+const ALL_PLAYERS = [
+  "Scottie Barnes","Devin Booker","Cade Cunningham","Jalen Duren",
+  "Anthony Edwards","Chet Holmgren","Jalen Johnson","Tyrese Maxey",
+  "Jaylen Brown","Jalen Brunson","Kevin Durant","De'Aaron Fox",
+  "Brandon Ingram","LeBron James","Kawhi Leonard","Donovan Mitchell",
+  "Stephen Curry","Deni Avdija","Luka Dončić","Shai Gilgeous-Alexander",
+  "Nikola Jokić","Jamal Murray","Norman Powell","Alperen Sengun",
+  "Pascal Siakam","Karl-Anthony Towns","Victor Wembanyama","Giannis Antetokounmpo"
+];
+
+const EASTER_EGG_NAMES = ["kobe","kobe bryant","mj","michael jordan","lebron","jordan"];
+
+let userName = "";
+let players = [];
+let questionIndex = 0;
+let totalQuestions = 0;
+let guessedPlayer = "";
+
+// Question tree as a sequence of steps
+// Each step: { question, yes: fn, no: fn }
+// fn either calls nextStep(n) or guess("Player Name")
+let steps = [];
+let stepIndex = 0;
+
+function submitName() {
+  const val = document.getElementById("name-input").value.trim();
+  if (!val) return;
+
+  // Easter egg on name field
+  if (EASTER_EGG_NAMES.includes(val.toLowerCase())) {
+    showEasterEgg();
+    return;
+  }
+
+  userName = val;
+  document.getElementById("greeting").textContent = "Hey " + userName + "!";
+  const chips = document.getElementById("player-chips");
+  chips.innerHTML = "";
+  ALL_PLAYERS.forEach(p => {
+    const span = document.createElement("span");
+    span.className = "player-chip";
+    span.textContent = p;
+    chips.appendChild(span);
+  });
+  show("screen-players");
+}
+
+function showEasterEgg() {
+  const n = document.getElementById("name-input").value.trim().toLowerCase();
+  let msg = "";
+  if (n.includes("kobe") || n === "mj" || n.includes("jordan")) {
+    msg = "That legend wasn't at the 2026 All-Star Game... but lives on forever. Enter your real name to play!";
+  }
+  alert(msg || "Nice try! Enter your real name to play.");
+}
+
+function startGame() {
+  players = [...ALL_PLAYERS];
+  stepIndex = 0;
+  buildSteps();
+  totalQuestions = steps.length;
+  show("screen-question");
+  showStep();
+}
+
+function buildSteps() {
+  steps = [
+    // Q1: Guard?
+    {
+      question: "Is your player considered a guard?",
+      yes: () => {
+        remove(["LeBron James","Scottie Barnes","Jalen Duren","Chet Holmgren",
+          "Jalen Johnson","Kevin Durant","Brandon Ingram","Deni Avdija",
+          "Nikola Jokić","Alperen Sengun","Pascal Siakam","Karl-Anthony Towns",
+          "Victor Wembanyama","Giannis Antetokounmpo","Kawhi Leonard"]);
+        next();
+      },
+      no: () => {
+        remove(["Luka Dončić","Devin Booker","Cade Cunningham","Anthony Edwards",
+          "Tyrese Maxey","Jaylen Brown","Jalen Brunson","De'Aaron Fox",
+          "Donovan Mitchell","Stephen Curry","Shai Gilgeous-Alexander",
+          "Jamal Murray","Norman Powell"]);
+        next();
+      }
+    },
+    // Q2: Older than 29?
+    {
+      question: "Is your player older than 29?",
+      yes: () => {
+        remove(["Scottie Barnes","Cade Cunningham","Jalen Duren","Anthony Edwards",
+          "Chet Holmgren","Jalen Johnson","Tyrese Maxey","De'Aaron Fox",
+          "Brandon Ingram","Deni Avdija","Luka Dončić","Shai Gilgeous-Alexander",
+          "Alperen Sengun","Victor Wembanyama"]);
+        next();
+      },
+      no: () => {
+        remove(["LeBron James","Kevin Durant","Kawhi Leonard","Norman Powell",
+          "Pascal Siakam","Nikola Jokić","Karl-Anthony Towns","Devin Booker",
+          "Donovan Mitchell","Jalen Brunson","Jamal Murray","Jaylen Brown",
+          "Stephen Curry","Giannis Antetokounmpo"]);
+        next();
+      }
+    },
+    // Q3 depends on which group is left — handled dynamically
+    {
+      question: () => {
+        const g1 = ["Devin Booker","Jaylen Brown","Jalen Brunson","Donovan Mitchell","Stephen Curry","Jamal Murray","Norman Powell"];
+        const g2 = ["Cade Cunningham","Anthony Edwards","Tyrese Maxey","De'Aaron Fox","Luka Dončić","Shai Gilgeous-Alexander"];
+        const g3 = ["Kevin Durant","LeBron James","Kawhi Leonard","Nikola Jokić","Pascal Siakam","Karl-Anthony Towns","Giannis Antetokounmpo"];
+        const g4 = ["Scottie Barnes","Jalen Duren","Chet Holmgren","Jalen Johnson","Brandon Ingram","Deni Avdija","Alperen Sengun","Victor Wembanyama"];
+        if (inGroup(g1)) return "Does your player's first name start with a J?";
+        if (inGroup(g2)) return "Did your player go to the University of Kentucky?";
+        if (inGroup(g3)) return "Is your player American?";
+        if (inGroup(g4)) return "Is your player his team's first option on offense?";
+        return null;
+      },
+      yes: () => { q3Branch("yes"); },
+      no:  () => { q3Branch("no"); }
+    },
+    // Q4
+    {
+      question: () => q4Question(),
+      yes: () => { q4Branch("yes"); },
+      no:  () => { q4Branch("no"); }
+    },
+    // Q5
+    {
+      question: () => q5Question(),
+      yes: () => { q5Branch("yes"); },
+      no:  () => { q5Branch("no"); }
+    }
+  ];
+}
+
+// ── Group helpers ────────────────────────────────────────────────────────────
+function inGroup(group) { return group.some(p => players.includes(p)); }
+function remove(list) { list.forEach(p => { const i = players.indexOf(p); if (i > -1) players.splice(i, 1); }); }
+
+function currentGroup() {
+  const g1 = ["Devin Booker","Jaylen Brown","Jalen Brunson","Donovan Mitchell","Stephen Curry","Jamal Murray","Norman Powell"];
+  const g2 = ["Cade Cunningham","Anthony Edwards","Tyrese Maxey","De'Aaron Fox","Luka Dončić","Shai Gilgeous-Alexander"];
+  const g3 = ["Kevin Durant","LeBron James","Kawhi Leonard","Nikola Jokić","Pascal Siakam","Karl-Anthony Towns","Giannis Antetokounmpo"];
+  const g4 = ["Scottie Barnes","Jalen Duren","Chet Holmgren","Jalen Johnson","Brandon Ingram","Deni Avdija","Alperen Sengun","Victor Wembanyama"];
+  if (inGroup(g1)) return 1;
+  if (inGroup(g2)) return 2;
+  if (inGroup(g3)) return 3;
+  if (inGroup(g4)) return 4;
+  return 0;
+}
+
+// ── Q3 branches ──────────────────────────────────────────────────────────────
+function q3Branch(ans) {
+  const g = currentGroup();
+  if (g === 1) {
+    if (ans === "yes") {
+      remove(["Devin Booker","Donovan Mitchell","Stephen Curry","Norman Powell"]);
+    } else {
+      remove(["Jaylen Brown","Jalen Brunson","Jamal Murray"]);
+    }
+    next();
+  } else if (g === 2) {
+    if (ans === "yes") {
+      remove(["Anthony Edwards","Luka Dončić","Cade Cunningham"]);
+    } else {
+      remove(["Tyrese Maxey","De'Aaron Fox","Shai Gilgeous-Alexander"]);
+    }
+    next();
+  } else if (g === 3) {
+    if (ans === "yes") {
+      remove(["Nikola Jokić","Pascal Siakam","Giannis Antetokounmpo"]);
+    } else {
+      remove(["Kevin Durant","LeBron James","Kawhi Leonard","Karl-Anthony Towns"]);
+    }
+    next();
+  } else if (g === 4) {
+    if (ans === "yes") {
+      remove(["Jalen Duren","Chet Holmgren","Brandon Ingram","Alperen Sengun"]);
+    } else {
+      remove(["Scottie Barnes","Jalen Johnson","Deni Avdija","Victor Wembanyama"]);
+    }
+    next();
+  }
+}
+
+// ── Q4 questions & branches ──────────────────────────────────────────────────
+function q4Question() {
+  const g = currentGroup();
+  if (g === 1) {
+    if (inGroup(["Jalen Brunson","Jaylen Brown","Jamal Murray"])) return "Is your player an NBA champion?";
+    return "Is your player an NBA champion?";
+  }
+  if (g === 2) {
+    if (inGroup(["Tyrese Maxey","De'Aaron Fox","Shai Gilgeous-Alexander"])) return "Is your player known for their scoring ability?";
+    return "Has your player been traded this season?";
+  }
+  if (g === 3) {
+    if (players.includes("LeBron James") || players.includes("Kevin Durant") || players.includes("Karl-Anthony Towns") || players.includes("Kawhi Leonard"))
+      return "Is your player known as a good passer?";
+    return "Does your player have a Finals MVP award?";
+  }
+  if (g === 4) {
+    if (inGroup(["Scottie Barnes","Jalen Johnson","Deni Avdija","Victor Wembanyama"])) return "Does your player play in the Eastern Conference?";
+    return "Does your player play in the Western Conference?";
+  }
+  return null;
+}
+
+function q4Branch(ans) {
+  const g = currentGroup();
+  if (g === 1) {
+    // J-names group or non-J group
+    if (inGroup(["Jalen Brunson","Jaylen Brown","Jamal Murray"])) {
+      // J-names
+      if (ans === "no") { guess("Jalen Brunson"); return; }
+      remove(["Jalen Brunson"]);
+    } else {
+      // non-J names: Booker, Mitchell, Curry, Norman Powell
+      if (ans === "yes") {
+        remove(["Donovan Mitchell","Devin Booker"]);
+      }
+    }
+    next();
+  } else if (g === 2) {
+    if (inGroup(["Tyrese Maxey","De'Aaron Fox","Shai Gilgeous-Alexander"])) {
+      // Kentucky group
+      if (ans === "no") { guess("De'Aaron Fox"); return; }
+      next();
+    } else {
+      // Non-Kentucky: Cunningham, Edwards, Dončić
+      if (ans === "yes") { guess("Luka Dončić"); return; }
+      next();
+    }
+  } else if (g === 3) {
+    if (players.includes("LeBron James") || players.includes("Kevin Durant") || players.includes("Karl-Anthony Towns") || players.includes("Kawhi Leonard")) {
+      // American group
+      if (ans === "yes") { next(); return; }
+      // not a passer
+      next();
+    } else {
+      // International group
+      if (ans === "no") { guess("Pascal Siakam"); return; }
+      next();
+    }
+  } else if (g === 4) {
+    if (inGroup(["Scottie Barnes","Jalen Johnson","Deni Avdija","Victor Wembanyama"])) {
+      // First option = yes group
+      if (ans === "yes") { next(); return; }
+      // Eastern = no → West
+      next();
+    } else {
+      // First option = no group
+      if (ans === "yes") { next(); return; }
+      // Western = no → East
+      next();
+    }
+  }
+}
+
+// ── Q5 questions & branches ──────────────────────────────────────────────────
+function q5Question() {
+  const g = currentGroup();
+  if (g === 1) {
+    if (inGroup(["Jaylen Brown","Jamal Murray"])) return "Does your player play alongside a former MVP?";
+    if (inGroup(["Stephen Curry","Norman Powell"])) return 'Does your player have a "Splash Brother"?';
+    return "Does your player play for the Phoenix Suns?";
+  }
+  if (g === 2) {
+    if (inGroup(["Shai Gilgeous-Alexander","Tyrese Maxey"])) return "Has your player won an MVP award?";
+    return "Is your player on a number 1 seed this year?";
+  }
+  if (g === 3) {
+    if (inGroup(["LeBron James","Karl-Anthony Towns"])) return "Is your player widely considered one of the top-3 players of all time?";
+    if (inGroup(["Kawhi Leonard","Kevin Durant"])) return "Has your player played for a Los Angeles team?";
+    return "Is your player a dominant rebounder and center?";
+  }
+  if (g === 4) {
+    if (inGroup(["Scottie Barnes","Jalen Johnson"])) return "Does your player's team play in Canada?";
+    if (inGroup(["Deni Avdija","Victor Wembanyama"])) return "Is your player Israeli?";
+    if (inGroup(["Alperen Sengun","Chet Holmgren"])) return "Is your player international (non-American)?";
+    return "Is your player a good shot blocker?";
+  }
+  return null;
+}
+
+function q5Branch(ans) {
+  const g = currentGroup();
+  if (g === 1) {
+    if (inGroup(["Jaylen Brown","Jamal Murray"])) {
+      guess(ans === "yes" ? "Jamal Murray" : "Jaylen Brown");
+    } else if (inGroup(["Stephen Curry","Norman Powell"])) {
+      guess(ans === "yes" ? "Stephen Curry" : "Norman Powell");
+    } else {
+      guess(ans === "yes" ? "Devin Booker" : "Donovan Mitchell");
+    }
+  } else if (g === 2) {
+    if (inGroup(["Shai Gilgeous-Alexander","Tyrese Maxey"])) {
+      guess(ans === "yes" ? "Shai Gilgeous-Alexander" : "Tyrese Maxey");
+    } else {
+      guess(ans === "yes" ? "Cade Cunningham" : "Anthony Edwards");
+    }
+  } else if (g === 3) {
+    if (inGroup(["LeBron James","Karl-Anthony Towns"])) {
+      guess(ans === "yes" ? "LeBron James" : "Karl-Anthony Towns");
+    } else if (inGroup(["Kawhi Leonard","Kevin Durant"])) {
+      guess(ans === "yes" ? "Kawhi Leonard" : "Kevin Durant");
+    } else {
+      guess(ans === "yes" ? "Nikola Jokić" : "Giannis Antetokounmpo");
+    }
+  } else if (g === 4) {
+    if (inGroup(["Scottie Barnes","Jalen Johnson"])) {
+      guess(ans === "yes" ? "Scottie Barnes" : "Jalen Johnson");
+    } else if (inGroup(["Deni Avdija","Victor Wembanyama"])) {
+      guess(ans === "yes" ? "Deni Avdija" : "Victor Wembanyama");
+    } else if (inGroup(["Alperen Sengun","Chet Holmgren"])) {
+      guess(ans === "yes" ? "Alperen Sengun" : "Chet Holmgren");
+    } else {
+      guess(ans === "yes" ? "Jalen Duren" : "Brandon Ingram");
+    }
+  }
+}
+
+// ── Engine ───────────────────────────────────────────────────────────────────
+function next() {
+  stepIndex++;
+  showStep();
+}
+
+function showStep() {
+  if (stepIndex >= steps.length) {
+    giveUp(); return;
+  }
+  const step = steps[stepIndex];
+  const q = typeof step.question === "function" ? step.question() : step.question;
+  if (!q) { giveUp(); return; }
+  document.getElementById("question-text").textContent = q;
+  document.getElementById("progress-text").textContent = "Question " + (stepIndex + 1) + " of 5";
+}
+
+function answer(val) {
+  const step = steps[stepIndex];
+  if (val === "yes") step.yes();
+  else step.no();
+}
+
+function guess(player) {
+  guessedPlayer = player;
+  document.getElementById("result-name").textContent = player;
+  document.getElementById("result-sub").textContent = "2025–26 NBA All-Star";
+  show("screen-result");
+}
+
+function giveUp() {
+  document.getElementById("result-name").textContent = "I give up!";
+  document.getElementById("result-sub").textContent = "You stumped me, " + userName + ". Who were you thinking of?";
+  show("screen-result");
+}
+
+function restart() {
+  players = [...ALL_PLAYERS];
+  stepIndex = 0;
+  buildSteps();
+  show("screen-players");
+}
+
+// ── Utils ────────────────────────────────────────────────────────────────────
+function show(id) {
+  ["screen-name","screen-players","screen-question","screen-result"]
+    .forEach(s => document.getElementById(s).classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+}
+</script>
+</body>
+</html>
